@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: gamma-service
+  version: 1.0.0
+  description: >
+    Distribución Gamma con α entero (Erlang). Equipo 4.
+    λ es siempre la tasa (no la escala). Resultados redondeados a 4 decimales.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health:
+    get:
+      summary: Verificar que el servicio está vivo
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /api/v1/info:
+    get:
+      summary: Metadatos de la distribución
+      responses:
+        "200":
+          description: Nombre, tipo, parámetros con rangos válidos y fórmulas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Info" }
+  /api/v1/evaluate:
+    post:
+      summary: Evaluar la distribución
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluateRequest" }
+            example:
+              parameters: { alpha: 2, lambda: 1 }
+              x: 2
+              range: { from: 0, to: 8, points: 200 }
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvaluateResponse" }
+        "400":
+          description: Parámetros inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: INVALID_PARAMETER
+                  message: alpha debe ser un entero mayor o igual a 1
+                  field: parameters.alpha
+        "500":
+          description: Error interno
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /docs:
+    get:
+      summary: Documentación Swagger UI
+      responses:
+        "200": { description: Página HTML }
+components:
+  schemas:
+    Parameters:
+      type: object
+      required: [alpha, lambda]
+      properties:
+        alpha: { type: integer, minimum: 1, maximum: 1000, description: Forma (entero) }
+        lambda: { type: number, minimum: 0, exclusiveMinimum: true, description: Tasa }
+    Range:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: number }
+        to: { type: number, description: Debe ser mayor que from }
+        points: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+    EvaluateRequest:
+      type: object
+      required: [parameters]
+      properties:
+        parameters: { $ref: "#/components/schemas/Parameters" }
+        x: { type: number, description: Opcional. Punto a evaluar }
+        range: { $ref: "#/components/schemas/Range" }
+    Point:
+      type: object
+      properties:
+        x: { type: number }
+        pdf: { type: number }
+        cdf: { type: number }
+    EvaluateResponse:
+      type: object
+      properties:
+        distribution: { type: string, example: gamma }
+        type: { type: string, example: continuous }
+        parameters: { $ref: "#/components/schemas/Parameters" }
+        point:
+          allOf: [{ $ref: "#/components/schemas/Point" }]
+          nullable: true
+          description: null si no se envió x
+        stats:
+          type: object
+          properties:
+            mean: { type: number }
+            variance: { type: number }
+            stdDev: { type: number }
+        series:
+          type: array
+          description: Sin range, va de 0 al percentil 99.9 con 200 puntos
+          items: { $ref: "#/components/schemas/Point" }
+    Info:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        type: { type: string }
+        version: { type: string }
+        team: { type: string }
+        parameters: { type: array, items: { type: object } }
+        support: { type: object }
+        formulas: { type: object }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_PARAMETER, MISSING_PARAMETER, OUT_OF_RANGE, INTERNAL_ERROR]
+            message: { type: string, description: En español, se muestra tal cual }
+            field: { type: string }

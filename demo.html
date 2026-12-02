@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamma · Demo</title>
+<script src="/demo/chart.umd.js"></script>  <!-- Chart.js 4.4.1 (MIT), incluido para funcionar sin internet -->
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #657087;
+    --border: #dde1e8; --accent: #3b5bdb; --accent-soft: #e7ecff;
+    --pdf: #3b5bdb; --cdf: #e8590c; --error-bg: #fff0f0; --error: #c92a2a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --panel: #1c2028; --text: #e6e9ef; --muted: #9aa3b5;
+      --border: #2e3440; --accent: #748ffc; --accent-soft: #252c45;
+      --pdf: #748ffc; --cdf: #ff922b; --error-bg: #3a1d1f; --error: #ff8787;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 24px 8px; max-width: 1200px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { max-width: 1200px; margin: 0 auto; padding: 12px 24px 40px;
+         display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 12px 16px 32px; } }
+  .panel { background: var(--panel); border: 1px solid var(--border);
+           border-radius: 10px; padding: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase;
+              letter-spacing: .05em; color: var(--muted); }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; }
+  label small { color: var(--muted); }
+  input { width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+          border-radius: 6px; background: var(--bg); color: var(--text);
+          font: 15px var(--mono); }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .fila { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .fila label { margin-top: 0; }
+  fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 16px 0 0; padding: 4px 12px 12px; }
+  legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+  button { margin-top: 18px; width: 100%; padding: 10px; border: 0; border-radius: 6px;
+           background: var(--accent); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  .error { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 6px;
+           background: var(--error-bg); color: var(--error); font-size: 14px; }
+  .error code { font-family: var(--mono); font-size: 12px; }
+  .resultados { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tarjeta span { display: block; font-size: 12px; color: var(--muted); }
+  .tarjeta strong { font: 600 20px var(--mono); }
+  .graficas { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 1050px) { .graficas { grid-template-columns: 1fr; } }
+  .grafica { position: relative; height: 280px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  pre { font: 12px var(--mono); background: var(--bg); border: 1px solid var(--border);
+        border-radius: 6px; padding: 10px; overflow: auto; max-height: 300px; }
+  .formula { font: 13px var(--mono); color: var(--muted); margin: 2px 0; }
+  .estado { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Distribución Gamma</h1>
+  <p id="subtitulo">Página de prueba del servicio · usa los mismos endpoints que el front oficial</p>
+</header>
+
+<main>
+  <form class="panel" id="formulario" novalidate>
+    <h2>Parámetros</h2>
+    <div id="campos-parametros"><p class="estado">Cargando /api/v1/info…</p></div>
+
+    <label for="x">x <small>(opcional, punto a evaluar)</small></label>
+    <input id="x" type="number" step="any" placeholder="ej. 2">
+
+    <fieldset>
+      <legend>Rango para graficar (opcional)</legend>
+      <div class="fila">
+        <div><label for="desde">desde</label><input id="desde" type="number" step="any"></div>
+        <div><label for="hasta">hasta</label><input id="hasta" type="number" step="any"></div>
+        <div><label for="puntos">puntos</label><input id="puntos" type="number" step="1" placeholder="200"></div>
+      </div>
+    </fieldset>
+
+    <button type="submit">Evaluar</button>
+    <div class="error" id="error"></div>
+    <div class="estado" id="estado"></div>
+
+    <div id="formulas" style="margin-top:16px"></div>
+  </form>
+
+  <section class="resultados">
+    <div class="tarjetas">
+      <div class="tarjeta"><span>f(x) · fdp</span><strong id="r-pdf">—</strong></div>
+      <div class="tarjeta"><span>F(x) · fpa P(X < x)</span><strong id="r-cdf">—</strong></div>
+      <div class="tarjeta"><span>P(X &gt; x)</span><strong id="r-sup">—</strong></div>
+      <div class="tarjeta"><span>Media</span><strong id="r-media">—</strong></div>
+      <div class="tarjeta"><span>Varianza</span><strong id="r-var">—</strong></div>
+      <div class="tarjeta"><span>Desv. estándar</span><strong id="r-desv">—</strong></div>
+    </div>
+
+    <div class="graficas">
+      <div class="panel"><h2 style="text-transform:none">Densidad f(x)</h2><div class="grafica"><canvas id="g-pdf"></canvas></div></div>
+      <div class="panel"><h2 style="text-transform:none">Acumulada F(x)</h2><div class="grafica"><canvas id="g-cdf"></canvas></div></div>
+    </div>
+
+    <div class="panel">
+      <details>
+        <summary>Ver petición y respuesta JSON</summary>
+        <h2 style="margin-top:12px">POST /api/v1/evaluate</h2>
+        <pre id="json-peticion">—</pre>
+        <h2>Respuesta</h2>
+        <pre id="json-respuesta">—</pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+// Las rutas son relativas: la página vive en el mismo servicio, así que no hay problema de CORS.
+const API = "/api/v1";
+let info = null;
+let graficaPdf = null, graficaCdf = null;
+
+const $ = (id) => document.getElementById(id);
+const color = (nombre) => getComputedStyle(document.documentElement).getPropertyValue(nombre).trim();
+
+// 1. Leer /info y armar el formulario solo (así lo pide el documento para el front oficial)
+async function cargarInfo() {
+  try {
+    const r = await fetch(`${API}/info`);
+    info = await r.json();
+  } catch (e) {
+    $("campos-parametros").innerHTML = '<p class="estado">No se pudo leer /api/v1/info. ¿Está corriendo el servicio?</p>';
+    return;
+  }
+  $("titulo").textContent = info.name;
+  $("subtitulo").textContent = `${info.team} · v${info.version} · ${info.type === "continuous" ? "continua" : info.type}`;
+
+  $("campos-parametros").innerHTML = info.parameters.map((p) => {
+    const reglas = [];
+    if (p.type === "integer") reglas.push("entero");
+    if (p.min !== undefined) reglas.push(`${p.exclusiveMin ? ">" : "≥"} ${p.min}`);
+    if (p.max !== undefined) reglas.push(`≤ ${p.max}`);
+    return `<label for="p-${p.key}">${p.label} <small>(${reglas.join(", ")})</small></label>
+            <input id="p-${p.key}" data-key="${p.key}" type="number"
+                   step="${p.type === "integer" ? 1 : "any"}" value="${p.default ?? ""}">`;
+  }).join("");
+
+  $("formulas").innerHTML = '<h2>Fórmulas</h2>' + Object.entries(info.formulas)
+    .map(([k, v]) => `<p class="formula">${{pdf: "", cdf: "", mean: "Media = ", variance: "Varianza = "}[k] ?? k + ": "}${v}</p>`).join("");
+
+  evaluar();
+}
+
+// 2. Armar el JSON tal cual lo pide el contrato. Los campos vacíos no se mandan.
+function armarPeticion() {
+  const numero = (id) => {
+    const v = $(id).value.trim();
+    return v === "" ? undefined : Number(v);
+  };
+  const parameters = {};
+  document.querySelectorAll("[data-key]").forEach((input) => {
+    if (input.value.trim() !== "") parameters[input.dataset.key] = Number(input.value);
+  });
+  const cuerpo = { parameters };
+  const x = numero("x");
+  if (x !== undefined) cuerpo.x = x;
+
+  const desde = numero("desde"), hasta = numero("hasta"), puntos = numero("puntos");
+  if (desde !== undefined || hasta !== undefined || puntos !== undefined) {
+    cuerpo.range = { from: desde, to: hasta };
+    if (puntos !== undefined) cuerpo.range.points = puntos;
+  }
+  return cuerpo;
+}
+
+// 3. Llamar a /evaluate y mostrar resultados o el error del servicio
+async function evaluar(evento) {
+  if (evento) evento.preventDefault();
+  const cuerpo = armarPeticion();
+  $("json-peticion").textContent = JSON.stringify(cuerpo, null, 2);
+  $("error").style.display = "none";
+  $("estado").textContent = "Calculando…";
+
+  const inicio = performance.now();
+  let r, datos;
+  try {
+    r = await fetch(`${API}/evaluate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+    });
+    datos = await r.json();
+  } catch (e) {
+    mostrarError("No hubo respuesta del servicio.");
+    return;
+  }
+  const ms = (performance.now() - inicio).toFixed(0);
+  $("json-respuesta").textContent = JSON.stringify(datos, null, 2);
+
+  if (!r.ok) {
+    const err = datos.error || {};
+    mostrarError(`${err.message ?? "Error"}<br><code>${r.status} · ${err.code ?? ""}${err.field ? " · " + err.field : ""}</code>`);
+    $("estado").textContent = "";
+    return;
+  }
+  $("estado").textContent = `Respuesta ${r.status} en ${ms} ms · ${datos.series.length} puntos`;
+  mostrarResultados(datos);
+}
+
+function mostrarError(html) {
+  $("error").innerHTML = html;
+  $("error").style.display = "block";
+}
+
+const fmt = (v) => (v === null || v === undefined ? "—" : Number(v).toFixed(4));
+
+function mostrarResultados(d) {
+  $("r-pdf").textContent = d.point ? fmt(d.point.pdf) : "—";
+  $("r-cdf").textContent = d.point ? fmt(d.point.cdf) : "—";
+  $("r-sup").textContent = d.point ? fmt(1 - d.point.cdf) : "—";
+  $("r-media").textContent = fmt(d.stats.mean);
+  $("r-var").textContent = fmt(d.stats.variance);
+  $("r-desv").textContent = fmt(d.stats.stdDev);
+
+  if (typeof Chart === "undefined") {
+    $("estado").textContent += " · no se pudo cargar Chart.js, sin gráficas";
+    return;
+  }
+  const xs = d.series.map((p) => p.x);
+  graficaPdf = dibujar(graficaPdf, "g-pdf", xs, d.series.map((p) => p.pdf), "--pdf", d.point, "pdf");
+  graficaCdf = dibujar(graficaCdf, "g-cdf", xs, d.series.map((p) => p.cdf), "--cdf", d.point, "cdf");
+}
+
+// 4. Gráfica de línea; si hay x, se marca con un punto
+function dibujar(grafica, idCanvas, xs, ys, variableColor, punto, clave) {
+  const c = color(variableColor);
+  const datos = [{
+    label: clave, data: xs.map((x, i) => ({ x, y: ys[i] })),
+    borderColor: c, backgroundColor: c + "22", fill: true,
+    pointRadius: 0, borderWidth: 2, tension: 0.15,
+  }];
+  if (punto) {
+    datos.push({
+      label: `x = ${punto.x}`, data: [{ x: punto.x, y: punto[clave] }],
+      borderColor: c, backgroundColor: c, pointRadius: 6, showLine: false,
+    });
+  }
+  if (grafica) grafica.destroy();
+  return new Chart($(idCanvas), {
+    type: "line",
+    data: { datasets: datos },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "nearest", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (ctx) => `x = ${ctx.parsed.x}, ${clave} = ${ctx.parsed.y}` } },
+      },
+      scales: {
+        x: { type: "linear", ticks: { color: color("--muted") }, grid: { color: color("--border") } },
+        y: { beginAtZero: true, ticks: { color: color("--muted") }, grid: { color: color("--border") },
+             ...(clave === "cdf" ? { max: 1 } : {}) },
+      },
+    },
+  });
+}
+
+$("formulario").addEventListener("submit", evaluar);
+cargarInfo();
+</script>
+</body>
+</html>
